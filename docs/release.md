@@ -21,7 +21,7 @@ python3 tools/release/formula.py dry-run 0.1.0 "$work/dist" "$work/tap"
 
 ## 初回公開の準備
 
-- 公開する履歴・文書を確認し、ライセンスを決めて本体を公開する。
+- 公開する履歴・文書を確認して本体を公開する。配布アーカイブに同梱する MIT の [LICENSE](../LICENSE) は、インストール後に `$(brew --prefix kiyohara/tap/git-secure-enclave-sign)/LICENSE` で読める。
 - 本体の Actions secret に `HOMEBREW_TAP_GITHUB_TOKEN` を登録する。対象は `kiyohara/homebrew-tap`、必要な権限は Contents の read/write。tap の main への通常の push が許可されていることを確認する。
 - 本体の main に両 workflow をマージする。tap の README への製品追加は初回の別作業とする。
 

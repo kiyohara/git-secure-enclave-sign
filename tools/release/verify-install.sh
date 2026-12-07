@@ -42,6 +42,8 @@ brew install --formula "$qualified"
 brew test "$qualified"
 prefix=$(brew --prefix "$qualified")
 binary="$prefix/bin/$name"
+tar -xOf "$dist/$name-$version-macos-arm64.tar.gz" LICENSE | cmp LICENSE -
+cmp LICENSE "$prefix/LICENSE"
 read -r digest _ < "$dist/SHA256SUMS"
 python3 -B tools/release/verify_installed.py "$version" "$digest" "$dist" "$prefix"
 codesign --verify --strict "$binary"
