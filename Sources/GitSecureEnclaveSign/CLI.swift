@@ -45,29 +45,28 @@ enum CLI {
         guard args.popFirst() == "-Y", let operation = args.popFirst() else {
             throw CommandError("使い方は --help で確認できます")
         }
-        switch operation {
-        case "find-principals", "verify", "check-novalidate":
+        if let verification = VerificationOperation(rawValue: operation) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
-            process.arguments = ["-Y", operation] + args
+            process.arguments = try verification.arguments(for: args)
             try process.run()
             process.waitUntilExit()
             exit(process.terminationStatus)
-        case "sign":
-            guard args.popFirst() == "-n", args.popFirst() == "git" else {
-                throw CommandError("署名には git 名前空間を指定してください")
-            }
-            guard args.popFirst() == "-f", let publicKeyPath = args.popFirst() else {
-                throw CommandError("署名する公開鍵を指定してください")
-            }
-            if args.first == "-U" { args = args.dropFirst() }
-            guard args.count == 1, let inputPath = args.first else {
-                throw CommandError("署名する入力ファイルを指定してください")
-            }
-            try sign(testKeyPath: testKeyPath, publicKeyPath: publicKeyPath, inputPath: inputPath)
-        default:
+        }
+        guard operation == "sign" else {
             throw CommandError("未対応の操作です: \(operation)")
         }
+        guard args.popFirst() == "-n", args.popFirst() == "git" else {
+            throw CommandError("署名には git 名前空間を指定してください")
+        }
+        guard args.popFirst() == "-f", let publicKeyPath = args.popFirst() else {
+            throw CommandError("署名する公開鍵を指定してください")
+        }
+        if args.first == "-U" { args = args.dropFirst() }
+        guard args.count == 1, let inputPath = args.first else {
+            throw CommandError("署名する入力ファイルを指定してください")
+        }
+        try sign(testKeyPath: testKeyPath, publicKeyPath: publicKeyPath, inputPath: inputPath)
     }
 
     private static func sign(testKeyPath: String?, publicKeyPath: String, inputPath: String) throws {

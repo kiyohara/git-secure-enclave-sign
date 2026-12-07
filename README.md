@@ -14,8 +14,10 @@ Sign Git commits with SSH keys backed by the Secure Enclave on macOS.
 
 当面、AI の CTK 鍵で署名する Git コマンドは、実行を承認したサンドボックス外で利用します。サンドボックスを維持したまま署名できるかと、そのために必要な設定はエージェントごとの調査対象です。[Issue #1](https://github.com/kiyohara/git-secure-enclave-sign/issues/1)
 
+利用者があらかじめ `sc_auth` で鍵種別 `p-384-ne` を指定し、非エクスポート型の AI 専用鍵を作成することが前提です。無人署名の実機検証では `-t none` を指定しました。
+
 1. エージェントが通常どおり `git commit -S` を実行すると、Git が `gpg.ssh.program` に指定されたこのコマンドを起動する。
-2. コマンドが指定された OpenSSH 公開鍵と照合して、`sc_auth` で作成した非エクスポート型の ECDSA P-384 鍵（`p-384-ne`）を選び、macOS に署名を依頼する。秘密鍵ファイルの配備や常駐 SSH agent は不要になる。
+2. CLI は Git が指定した OpenSSH 公開鍵と CTK identity の証明書に含まれる P-384 公開鍵を照合し、完全一致が1件のときだけ macOS に署名を依頼する。秘密鍵ファイルの配備や常駐 SSH agent は不要になる。
 3. Git が標準の SSH 署名をコミットに格納する。対応する公開鍵を GitHub の *Signing key* として登録すれば、GitHub 側でも検証できる形式を使う。
 
 CTK 鍵の公開部分は `git-secure-enclave-sign list-public-keys` で OpenSSH 形式の1行として取得できます。対象の行を公開鍵ファイルに保存し、AI が実行する Git の `user.signingKey` にそのパスを指定します。
