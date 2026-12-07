@@ -6,7 +6,9 @@ Sign Git commits with SSH keys backed by the Secure Enclave on macOS.
 
 **開発状況**　CLI は指定された公開鍵と一致する CTK の P-384 鍵でコミットに SSH 署名します。macOS 27.2.1 で、実鍵コミットが標準の `git verify-commit` を通り、鍵の不一致・削除時には新規署名が失敗することを確認しました。[実鍵での結果](docs/manual-test.md#ctk-鍵によるコミット署名)
 
-画面ロック後に起動した `git commit -S` は、ロック前に承認した Codex のサンドボックス外で無人で完了しました。通常のサンドボックス内では、画面ロックの有無にかかわらず Keychain の検索で失敗しました。作成したコミットの署名は通常のサンドボックス内でも検証できました。GitHub の `Verified` 判定は未検証です。[実行環境別の結果](docs/manual-test.md#画面ロック後に起動した-git-コミット)
+画面ロック後に起動した `git commit -S` は、ロック前に承認した Codex のサンドボックス外で無人で完了しました。通常のサンドボックス内では、画面ロックの有無にかかわらず Keychain の検索で失敗しました。作成したコミットの署名は通常のサンドボックス内でも検証できました。[実行環境別の結果](docs/manual-test.md#画面ロック後に起動した-git-コミット)
+
+別の一時 CTK 鍵で署名したコミット `e5d59f9` は、非公開リポジトリで GitHub の `Verified` 判定を受けました。Mac の一時鍵と GitHub の Signing key を削除した後も、同じコミットの判定は `Verified` のままでした。[GitHub 検証記録](docs/manual-test.md#github-での確認)
 
 ## 利用の流れ
 

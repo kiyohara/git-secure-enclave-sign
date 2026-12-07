@@ -89,10 +89,20 @@ sh tools/test-software-signing.sh
 
 使い捨てリポジトリで実鍵によるコミットを作り、信頼した公開鍵を `gpg.ssh.allowedSignersFile` に指定して `git verify-commit HEAD` を実行する。GitHub 側では、同じ公開鍵を署名鍵に登録し、そのアカウントで確認済みの committer メールを使用する。検証用リポジトリで同じ SHA のコミットが `Verified` になったかを確認する。
 
+2026-12-07、サンドボックス外で一時 CTK 鍵 `ai-git-verified-test`（`p-384-ne -t none`）を使って署名した[コミット `e5d59f9`](https://github.com/kiyohara/git-secure-enclave-sign/commit/e5d59f91147fd58a8092e66bd167c9565b85314a) を、標準の `ssh-keygen` を使う `git verify-commit` で検証した。鍵の指紋は `SHA256:bcXnS+vyXH0o+PcgxmzuqrkT5gbFOumDCvvaqXZptv0`。同じ公開鍵を GitHub の Signing key に登録し、非公開リポジトリの `verify/ctk-p384` に push した。ブランチ先端の SHA が一致し、REST API の判定は `verified=true`、理由は `valid`（16:11:47 JST）。GraphQL でも SSH 署名の状態は `VALID`、署名者は `kiyohara` だった。
+
+### 検証鍵の削除後
+
+作成時の公開鍵ハッシュを照合して Mac の一時鍵を削除し、`sc_auth list-ctk-identities` が0件になったことを確認した。GitHub 側でも、16:14:10 JST に `kiyohara` の Signing keys 一覧から登録 ID `1401546` と対象の公開鍵が消えたことを確認した。
+
+両方の削除確認後、同じ SHA を指定して REST API に再照会した。判定は `verified=true`、理由は `valid` で、`verified_at` は削除前と同じ `2026-12-07T07:11:47Z` だった。GraphQL でも `verify/ctk-p384` の先端は同じ SHA で、SSH 署名の状態は `VALID`、署名者は `kiyohara` だった。
+
+## 検証結果の一覧
+
 | 条件 | このプロジェクトでの結果 |
 | --- | --- |
 | 実鍵、アンロック中の probe | 成功（上記の検証専用鍵） |
 | 同じ実鍵、画面ロック中の probe | 成功（ロック後に起動・ロック中に終了） |
 | 画面ロック後に起動した本 CLI によるコミット署名 | Codex の通常サンドボックス内は鍵検索で失敗、事前承認したサンドボックス外は成功 |
 | 本 CLI による実鍵コミットのローカル検証 | 成功（上記の一時鍵） |
-| 同一コミットに対する GitHub の判定 | 未検証。今回はローカル試験のみ |
+| 同一コミットに対する GitHub の判定 | Verified（`e5d59f9`、Mac・GitHub 両方の鍵を削除した後も維持） |
