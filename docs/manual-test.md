@@ -119,3 +119,5 @@ sh tools/test-software-signing.sh
 配布候補での CTK 実鍵、画面ロック中の Git 起動、GitHub の Verified 判定は、初回公開時に同じアーカイブを使って検証する。
 
 2026-12-08、同じ実機で公開時と共通の照合処理を使い、一時 tap から再検証した。Homebrew のインストール記録の版は `0.1.0`、配置された Formula と候補アーカイブの SHA-256 は `bc958ad353c56554cf8602c60f005c50085d6a30079a14be797e2e72a667be44` で一致し、CLI 本体もアーカイブ内と一致した。一時ソフトウェア鍵で署名した `d834b9764a3e65afcd856ce924874a017d351812` は CLI 経由・標準 `ssh-keygen` 経由で検証に成功した。
+
+2026-12-08、MIT ライセンスを同梱した配布候補を同じ実機の一時 tap から導入した。アーカイブ直下の `LICENSE` とインストール先の `$(brew --prefix "$qualified")/LICENSE`（`$qualified` は一時 Formula の完全名）の両方を読み取り、リポジトリの `LICENSE` とバイト単位で一致することを確認した。本文は `slapex`・`bizdate` と同一で、SHA-256 は `a147ae909610474f84da1b7b5d8b7911f03f9389f45ad67c2dc9bb4d8f546273`。

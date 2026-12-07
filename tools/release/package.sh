@@ -13,5 +13,5 @@ binary="$bin_dir/$name"
 [[ $(lipo -archs "$binary") == arm64 ]]
 codesign --verify --strict --verbose=2 "$binary"
 codesign -dv "$binary" 2>&1 | grep -Fx 'Signature=adhoc'
-COPYFILE_DISABLE=1 /usr/bin/tar -czf "$dist/$name-$version-macos-arm64.tar.gz" -C "$bin_dir" "$name"
+COPYFILE_DISABLE=1 /usr/bin/tar -czf "$dist/$name-$version-macos-arm64.tar.gz" -C "$bin_dir" "$name" -C "$PWD" LICENSE
 python3 tools/release/formula.py prepare "$version" "$dist"
