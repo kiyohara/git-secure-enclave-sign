@@ -4,7 +4,9 @@ Sign Git commits with SSH keys backed by the Secure Enclave on macOS.
 
 離席中に AI エージェントが作るコミットを、Mac の Secure Enclave にある専用鍵で SSH 署名するためのコマンドです。人が手元で操作するときは 1Password による署名を使い、エージェントの起動環境だけで Git の署名プログラムを切り替える運用を想定しています。
 
-**開発状況**　現在は Swift パッケージの雛形です。CLI はヘルプを表示できます。macOS 27.2.1 では、画面ロック後に起動した検証ツールが CTK の P-384 鍵で署名し、ロック中に検証まで完了しました（[実機の条件と結果](docs/manual-test.md#検証専用鍵での結果)）。CLI によるコミット署名は未実装で、そのコミットに対する GitHub の `Verified` 表示も今後の検証対象です。
+**開発状況**　検証用の P-384 ソフトウェア鍵を明示すると、CLI は Git 用の SSHSIG を生成できます。使い捨てリポジトリで、この CLI が署名したコミットが `git verify-commit` を通ることを確認しました。[再現手順と結果](docs/manual-test.md#ソフトウェア鍵での-git-相互運用)
+
+macOS 27.2.1 では、画面ロック後に起動した probe が CTK 鍵で署名し、ロック中に検証まで完了しました。次の段階は、この実鍵の署名処理を CLI に接続し、同じコミットをローカルと GitHub の両方で検証することです。[画面ロック中の検証記録](docs/manual-test.md#検証専用鍵での結果)
 
 ## 目指す動作
 

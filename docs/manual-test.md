@@ -49,7 +49,22 @@ probe_key='SHA256:対象の指紋'
 
 試験後、`sc_auth list-ctk-identities -t sha1 -e hex` で作成時の公開鍵ハッシュとラベルを照合し、`sc_auth delete-ctk-identity -h E6F1155E72DCA6660045D95F78B28A6F26091182` で検証鍵を削除した。同じ一覧コマンドを再実行し、見出しのみ（0件）を確認した。
 
-## Git 統合後の確認
+## ソフトウェア鍵での Git 相互運用
+
+リポジトリのルートで次を実行する。
+
+```sh
+swift build
+sh tools/test-software-signing.sh
+```
+
+スクリプトは一時ディレクトリに P-384 秘密鍵、公開鍵、allowed signers ファイル、Git リポジトリを作る。Git の設定はこのリポジトリだけに適用し、試験終了時にディレクトリごと削除する。
+
+2026-12-07、macOS 27.2.1、Git 2.50.0、Swift 6.4.2 で確認。公開鍵ファイルを指定したコミット `58e0b9f62bb7589add6a884c8aab021b0093bc30` は、CLI 経由の `git verify-commit HEAD` と、標準の `/usr/bin/ssh-keygen` を直接指定した検証の両方で成功した。署名者は `stage2@example.invalid`、鍵の指紋は `SHA256:lH/jbKnSh07jUME5LDgjAjWNkJV3p+v52jqWcH45fYk`。Git の `key::` で公開鍵を渡した場合も成功した。
+
+同じ署名を保持して本文を変更すると、検証は失敗した。別の公開鍵を指定した場合と、検証用の秘密鍵を指定しなかった場合は、どちらも署名に失敗した。
+
+## CTK 鍵を CLI に接続した後の確認
 
 使い捨てリポジトリで実鍵によるコミットを作り、信頼した公開鍵を `gpg.ssh.allowedSignersFile` に指定して `git verify-commit HEAD` を実行する。GitHub 側では、同じ公開鍵を署名鍵に登録し、そのアカウントで確認済みの committer メールを使用する。検証用リポジトリで同じ SHA のコミットが `Verified` になったかを確認する。
 
