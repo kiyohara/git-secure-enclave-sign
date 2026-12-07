@@ -40,8 +40,9 @@ formula.write_text(contents)
 PY
 brew install --formula "$qualified"
 brew test "$qualified"
-binary="$(brew --prefix "$qualified")/bin/$name"
-tar -xzf "$dist/$name-$version-macos-arm64.tar.gz" -C "$work"
-cmp "$work/$name" "$binary"
+prefix=$(brew --prefix "$qualified")
+binary="$prefix/bin/$name"
+read -r digest _ < "$dist/SHA256SUMS"
+python3 -B tools/release/verify_installed.py "$version" "$digest" "$dist" "$prefix"
 codesign --verify --strict "$binary"
 sh tools/test-software-signing.sh "$binary"

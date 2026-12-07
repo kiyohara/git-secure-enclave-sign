@@ -25,28 +25,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the current public tap before publication
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kiyohara/homebrew-tap
+          ref: main
+          path: tap-before-release
+          persist-credentials: false
       - name: Check the tested archive and publish the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA256: ${{ inputs.sha256 }}
-        run: |
-          set -euo pipefail
-          [[ $(gh repo view --json visibility -q .visibility) == PUBLIC ]]
-          [[ $EXPECTED_SHA256 =~ ^[0-9a-f]{64}$ ]]
-          version=${GITHUB_REF_NAME#v}
-          [[ $GITHUB_REF_NAME == "v$version" ]]
-          archive="git-secure-enclave-sign-$version-macos-arm64.tar.gz"
-          gh release download "$GITHUB_REF_NAME" --dir dist
-          python3 tools/release/formula.py check "$version" dist
-          (cd dist && printf '%s  %s\n' "$EXPECTED_SHA256" "$archive" | sha256sum --check)
-          [[ $(gh release view "$GITHUB_REF_NAME" --json isPrerelease -q .isPrerelease) == false ]]
-          if [[ $(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft) == true ]]; then
-            gh release edit "$GITHUB_REF_NAME" --draft=false
-          fi
-          curl --fail --location --retry 3 --retry-all-errors --output downloaded.tar.gz \
-            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$archive"
-          printf '%s  downloaded.tar.gz\n' "$EXPECTED_SHA256" | sha256sum --check
+        run: bash tools/release/publish-release.sh tap-before-release
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: verified-public-files
@@ -82,9 +73,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: verified-public-files
+          path: dist
       - name: Verify the installation from the public tap
+        env:
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
         run: |
           formula=kiyohara/tap/git-secure-enclave-sign
           brew install "$formula"
+          prefix=$(brew --prefix "$formula")
+          python3 tools/release/verify_installed.py "${GITHUB_REF_NAME#v}" "$EXPECTED_SHA256" dist "$prefix"
           brew test "$formula"
-          sh tools/test-software-signing.sh "$(brew --prefix "$formula")/bin/git-secure-enclave-sign"
+          sh tools/test-software-signing.sh "$prefix/bin/git-secure-enclave-sign"

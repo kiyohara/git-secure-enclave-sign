@@ -117,3 +117,5 @@ sh tools/test-software-signing.sh
 - 公開 tap の `main`（`e51aa51`）を clone した使い捨て checkout で更新を dry-run した。ローカルコミットの変更は `Formula/git-secure-enclave-sign.rb` の追加のみ。同じ入力を再度渡すと差分を作らず終了した。
 
 配布候補での CTK 実鍵、画面ロック中の Git 起動、GitHub の Verified 判定は、初回公開時に同じアーカイブを使って検証する。
+
+2026-12-08、同じ実機で公開時と共通の照合処理を使い、一時 tap から再検証した。Homebrew のインストール記録の版は `0.1.0`、配置された Formula と候補アーカイブの SHA-256 は `bc958ad353c56554cf8602c60f005c50085d6a30079a14be797e2e72a667be44` で一致し、CLI 本体もアーカイブ内と一致した。一時ソフトウェア鍵で署名した `d834b9764a3e65afcd856ce924874a017d351812` は CLI 経由・標準 `ssh-keygen` 経由で検証に成功した。

@@ -13,7 +13,7 @@ def git(tap, *args):
     return subprocess.check_output(["git", "-C", tap, *args], text=True).strip()
 
 
-def publish(tap, formula, version, push):
+def update_tap(tap, formula, version, operation):
     if git(tap, "status", "--porcelain"):
         raise SystemExit("tap の作業ツリーに変更があります")
     dest = Path("Formula", formula.name)
@@ -28,6 +28,8 @@ def publish(tap, formula, version, push):
         if tuple(map(int, match[1].split("."))) >= tuple(map(int, version.split("."))):
             raise SystemExit("同版の内容変更または旧版への更新を拒否しました")
 
+    if operation == "preflight":
+        return
     previous.parent.mkdir(exist_ok=True)
     previous.write_bytes(formula.read_bytes())
     git(tap, "add", "--", str(dest))
@@ -37,7 +39,7 @@ def publish(tap, formula, version, push):
         "user.email=41898282+github-actions[bot]@users.noreply.github.com",
         "-c", "commit.gpgSign=false", "commit", "-m", f"{NAME} {version}")
     print(git(tap, "show", "--stat", "--oneline", "HEAD"))
-    if push:
+    if operation == "push":
         git(tap, "push", "origin", "HEAD:refs/heads/main")
     else:
         print("dry-run 成功: ローカルの tap にコミットしました")
@@ -45,15 +47,15 @@ def publish(tap, formula, version, push):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["prepare", "check", "dry-run", "push"])
+    parser.add_argument("operation", choices=["prepare", "check", "preflight", "dry-run", "push"])
     parser.add_argument("version")
     parser.add_argument("dist", type=Path)
     parser.add_argument("tap", type=Path, nargs="?")
     args = parser.parse_args()
     if not re.fullmatch(VERSION, args.version):
         parser.error("安定版の x.y.z を指定してください")
-    if (args.tap is not None) != (args.operation in ("dry-run", "push")):
-        parser.error("dry-run と push には tap の作業ツリーを指定してください")
+    if (args.tap is not None) != (args.operation in ("preflight", "dry-run", "push")):
+        parser.error("preflight、dry-run、push には tap の作業ツリーを指定してください")
 
     archive = args.dist / f"{NAME}-{args.version}-macos-arm64.tar.gz"
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
@@ -70,7 +72,7 @@ def main():
     if sums.read_bytes() != checksum.encode() or formula.read_bytes() != contents.encode():
         raise SystemExit("アーカイブ、SHA256SUMS、Formula の内容が一致しません")
     if args.tap is not None:
-        publish(args.tap, formula, args.version, args.operation == "push")
+        update_tap(args.tap, formula, args.version, args.operation)
 
 
 if __name__ == "__main__":
