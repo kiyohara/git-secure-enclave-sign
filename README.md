@@ -35,3 +35,5 @@ swift run git-secure-enclave-sign --help
 ```
 
 実装の入口は [Sources](Sources/GitSecureEnclaveSign)、自動テストは [Tests](Tests/GitSecureEnclaveSignTests) です。開発手順は [AGENTS.md](AGENTS.md)、署名形式と最初の実装範囲は [設計メモ](docs/design.md)、CTK 鍵を使う手順は [実機検証](docs/manual-test.md) にまとめています。
+
+Apple Silicon 向けの Homebrew 配布を準備しています。配布候補を一時 tap から試す方法と、実機試験後の公開操作は[リリース手順](docs/release.md)を参照してください。

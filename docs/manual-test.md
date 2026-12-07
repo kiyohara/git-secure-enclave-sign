@@ -106,3 +106,16 @@ sh tools/test-software-signing.sh
 | 画面ロック後に起動した本 CLI によるコミット署名 | Codex の通常サンドボックス内は鍵検索で失敗、事前承認したサンドボックス外は成功 |
 | 本 CLI による実鍵コミットのローカル検証 | 成功（上記の一時鍵） |
 | 同一コミットに対する GitHub の判定 | Verified（`e5d59f9`、Mac・GitHub 両方の鍵を削除した後も維持） |
+
+## 配布候補を一時 Homebrew tap から導入した結果
+
+2026-12-07、Apple Silicon の macOS 27.2.1、Swift 6.4.2、Homebrew 7.0.17 で[ローカルのリリース確認手順](release.md#pr-とローカルでの確認)を実行した。タグを作成せず、候補の版番号に `0.1.0` を使用した。
+
+- arm64 の Release バイナリは ad-hoc 署名の検査を通った。検証したアーカイブの SHA-256 は `0e6da300226bf782267056140b77af10c5672f7e82de4fbbff3daf0dc86382e9`。
+- 一時 tap で `brew style`、`brew install`、`brew test` が成功した。Cellar のバイナリはアーカイブ内のものとバイト単位で一致した。
+- その CLI に一時ソフトウェア鍵を明示して作成したコミット `cee7441924db401ffd80cb19fafccc592ab9ee01` は、CLI 経由と標準の `/usr/bin/ssh-keygen` 経由の両方で `git verify-commit` に成功した。本文改変後の検証と、別の公開鍵を指定した署名は失敗した。終了後に一時 Formula と tap を削除した。
+- 公開 tap の `main`（`e51aa51`）を clone した使い捨て checkout で更新を dry-run した。ローカルコミットの変更は `Formula/git-secure-enclave-sign.rb` の追加のみ。同じ入力を再度渡すと差分を作らず終了した。
+
+配布候補での CTK 実鍵、画面ロック中の Git 起動、GitHub の Verified 判定は、初回公開時に同じアーカイブを使って検証する。
+
+2026-12-08、同じ実機で公開時と共通の照合処理を使い、一時 tap から再検証した。Homebrew のインストール記録の版は `0.1.0`、配置された Formula と候補アーカイブの SHA-256 は `bc958ad353c56554cf8602c60f005c50085d6a30079a14be797e2e72a667be44` で一致し、CLI 本体もアーカイブ内と一致した。一時ソフトウェア鍵で署名した `d834b9764a3e65afcd856ce924874a017d351812` は CLI 経由・標準 `ssh-keygen` 経由で検証に成功した。

@@ -1,8 +1,10 @@
 #!/bin/sh
-# リポジトリのルートで swift build 後に実行する。
+# 引数には検証したい CLI の絶対パスを指定できる。省略時は開発用ビルドを使う。
 set -eu
 umask 077
-signer="$(swift build --show-bin-path)/git-secure-enclave-sign"
+[ "$#" -le 1 ] || exit 2
+signer=${1:-"$(swift build --show-bin-path)/git-secure-enclave-sign"}
+case $signer in /*) ;; *) signer="$PWD/$signer" ;; esac
 test -x "$signer"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

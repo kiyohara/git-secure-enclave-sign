@@ -1,0 +1,18 @@
+class GitSecureEnclaveSign < Formula
+  desc "Sign Git commits with Secure Enclave P-384 keys"
+  homepage "https://github.com/kiyohara/git-secure-enclave-sign"
+  url "@URL@"
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  depends_on arch: :arm64
+  depends_on macos: :sonoma
+
+  def install
+    bin.install "git-secure-enclave-sign"
+  end
+
+  test do
+    assert_match "list-public-keys", shell_output("#{bin}/git-secure-enclave-sign --help")
+  end
+end
