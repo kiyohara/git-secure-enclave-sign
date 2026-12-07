@@ -6,9 +6,11 @@ Sign Git commits with SSH keys backed by the Secure Enclave on macOS.
 
 **開発状況**　CLI は指定された公開鍵と一致する CTK の P-384 鍵でコミットに SSH 署名します。macOS 27.2.1 で、実鍵コミットが標準の `git verify-commit` を通り、鍵の不一致・削除時には新規署名が失敗することを確認しました。[実鍵での結果](docs/manual-test.md#ctk-鍵によるコミット署名)
 
-画面ロック中は単独の probe による署名・検証まで確認済みです。CLI による画面ロック中のコミット作成と GitHub の `Verified` 判定は未検証です。[画面ロック中の検証記録](docs/manual-test.md#検証専用鍵での結果)
+画面ロック後に起動した `git commit -S` は、ロック前に承認した Codex のサンドボックス外で無人で完了しました。通常のサンドボックス内では、画面ロックの有無にかかわらず Keychain の検索で失敗しました。作成したコミットの署名は通常のサンドボックス内でも検証できました。GitHub の `Verified` 判定は未検証です。[実行環境別の結果](docs/manual-test.md#画面ロック後に起動した-git-コミット)
 
 ## 利用の流れ
+
+当面、AI の CTK 鍵で署名する Git コマンドは、実行を承認したサンドボックス外で利用します。サンドボックスを維持したまま署名できるかと、そのために必要な設定はエージェントごとの調査対象です。[Issue #1](https://github.com/kiyohara/git-secure-enclave-sign/issues/1)
 
 1. エージェントが通常どおり `git commit -S` を実行すると、Git が `gpg.ssh.program` に指定されたこのコマンドを起動する。
 2. コマンドが指定された OpenSSH 公開鍵と照合して、`sc_auth` で作成した非エクスポート型の ECDSA P-384 鍵（`p-384-ne`）を選び、macOS に署名を依頼する。秘密鍵ファイルの配備や常駐 SSH agent は不要になる。
