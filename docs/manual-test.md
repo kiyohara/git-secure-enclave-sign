@@ -109,6 +109,8 @@ sh tools/test-software-signing.sh
 
 ## 配布候補を一時 Homebrew tap から導入した結果
 
+この節は正式タグ作成前の試験記録。v0.1.0 として公開したアーカイブの SHA-256 と検証結果は[初回の正式公開](#初回の正式公開)に記載する。
+
 2026-12-07、Apple Silicon の macOS 27.2.1、Swift 6.4.2、Homebrew 7.0.17 で[ローカルのリリース確認手順](release.md#pr-とローカルでの確認)を実行した。タグを作成せず、候補の版番号に `0.1.0` を使用した。
 
 - arm64 の Release バイナリは ad-hoc 署名の検査を通った。検証したアーカイブの SHA-256 は `0e6da300226bf782267056140b77af10c5672f7e82de4fbbff3daf0dc86382e9`。
@@ -116,8 +118,28 @@ sh tools/test-software-signing.sh
 - その CLI に一時ソフトウェア鍵を明示して作成したコミット `cee7441924db401ffd80cb19fafccc592ab9ee01` は、CLI 経由と標準の `/usr/bin/ssh-keygen` 経由の両方で `git verify-commit` に成功した。本文改変後の検証と、別の公開鍵を指定した署名は失敗した。終了後に一時 Formula と tap を削除した。
 - 公開 tap の `main`（`e51aa51`）を clone した使い捨て checkout で更新を dry-run した。ローカルコミットの変更は `Formula/git-secure-enclave-sign.rb` の追加のみ。同じ入力を再度渡すと差分を作らず終了した。
 
-配布候補での CTK 実鍵、画面ロック中の Git 起動、GitHub の Verified 判定は、初回公開時に同じアーカイブを使って検証する。
-
 2026-12-08、同じ実機で公開時と共通の照合処理を使い、一時 tap から再検証した。Homebrew のインストール記録の版は `0.1.0`、配置された Formula と候補アーカイブの SHA-256 は `bc958ad353c56554cf8602c60f005c50085d6a30079a14be797e2e72a667be44` で一致し、CLI 本体もアーカイブ内と一致した。一時ソフトウェア鍵で署名した `d834b9764a3e65afcd856ce924874a017d351812` は CLI 経由・標準 `ssh-keygen` 経由で検証に成功した。
 
 2026-12-08、MIT ライセンスを同梱した配布候補を同じ実機の一時 tap から導入した。アーカイブ直下の `LICENSE` とインストール先の `$(brew --prefix "$qualified")/LICENSE`（`$qualified` は一時 Formula の完全名）の両方を読み取り、リポジトリの `LICENSE` とバイト単位で一致することを確認した。本文は `slapex`・`bizdate` と同一で、SHA-256 は `a147ae909610474f84da1b7b5d8b7911f03f9389f45ad67c2dc9bb4d8f546273`。
+
+## 初回の正式公開
+
+2026-12-08（JST）、タグ `v0.1.0`（`a0a2064`）のドラフト Release から `git-secure-enclave-sign-0.1.0-macos-arm64.tar.gz` を取得した。実機試験で承認したアーカイブの SHA-256 は `a7cd085c426f395d2caa6350a9ed1375458e4f3f68dd7b2269bae6c16e689464`。[正式 Release と配布物](https://github.com/kiyohara/git-secure-enclave-sign/releases/tag/v0.1.0)
+
+### ドラフトの CLI による実鍵署名
+
+Apple Silicon 搭載の Mac（macOS 27.2.1）で、このアーカイブを一時 tap から導入した。サンドボックス外で `sc_auth` の一時 CTK 鍵（`p-384-ne -t none`）を使い、同じ CLI と鍵で2件のコミットを作成した。
+
+| Git の起動条件 | 署名・検証の結果 |
+| --- | --- |
+| アンロック中 | 07:37:11 に `git commit -S` が成功（`ee3f2c8`）。 |
+| 画面ロック後 | 07:44:16 にロックを検出し、07:44:26.930 に新しい `git commit -S` を起動。07:44:27.016 に無人で完了し、終了直後もロック中だった（`d96f72d`）。 |
+
+両コミットとも、この CLI と macOS 標準の `/usr/bin/ssh-keygen` のそれぞれを使った `git verify-commit` に成功した。ロック中のコミットを公開リポジトリに push すると、GitHub の判定は `Verified` だった。Mac の一時 CTK 鍵と GitHub の Signing key を削除した後も、同じ SHA に対する REST API の応答は `verified=true`、理由は `valid` だった。[GitHub 上のコミット `d96f72d`](https://github.com/kiyohara/git-secure-enclave-sign/commit/d96f72d227bd2248bc2de3cc21df3de95e492be9)
+
+### 正式 Release と公開 tap の照合
+
+公開ワークフローに実機で承認した SHA-256 を指定して Release を公開した。公開アーカイブの SHA-256 と、ワークフローが `kiyohara/homebrew-tap` に追加した Formula の `sha256` は、どちらも承認値と一致した。[公開時の Formula](https://github.com/kiyohara/homebrew-tap/blob/e53c3c48cc7f0efe2fbb698ced085835eaa17555/Formula/git-secure-enclave-sign.rb)
+
+- 実機で `brew install kiyohara/tap/git-secure-enclave-sign` が成功した。インストール記録は `kiyohara/tap` の `0.1.0` で、配置された CLI と `LICENSE` は承認済みアーカイブ内の各ファイルとバイト単位で一致した。
+- GitHub Actions の macOS 15 ランナーでも公開 tap から導入し、配布物の照合、`brew test`、一時ソフトウェア鍵で署名したコミットの `git verify-commit` が成功した。[公開・tap 更新・インストールの実行記録](https://github.com/kiyohara/git-secure-enclave-sign/actions/runs/47939516326)
