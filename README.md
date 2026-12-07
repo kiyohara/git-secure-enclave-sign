@@ -4,15 +4,20 @@ Sign Git commits with SSH keys backed by the Secure Enclave on macOS.
 
 離席中に AI エージェントが作るコミットを、Mac の Secure Enclave にある専用鍵で SSH 署名するためのコマンドです。人が手元で操作するときは 1Password による署名を使い、エージェントの起動環境だけで Git の署名プログラムを切り替える運用を想定しています。
 
-**開発状況**　CLI は指定された公開鍵と一致する CTK の P-384 鍵でコミットに SSH 署名します。macOS 27.2.1 で、実鍵コミットが標準の `git verify-commit` を通り、鍵の不一致・削除時には新規署名が失敗することを確認しました。[実鍵での結果](docs/manual-test.md#ctk-鍵によるコミット署名)
+## インストール
 
-画面ロック後に起動した `git commit -S` は、ロック前に承認した Codex のサンドボックス外で無人で完了しました。通常のサンドボックス内では、画面ロックの有無にかかわらず Keychain の検索で失敗しました。作成したコミットの署名は通常のサンドボックス内でも検証できました。[実行環境別の結果](docs/manual-test.md#画面ロック後に起動した-git-コミット)
+Apple Silicon 搭載の Mac（macOS 14 以降）で、公開 tap からインストールできます。
 
-別の一時 CTK 鍵で署名したコミット `e5d59f9` は、非公開リポジトリで GitHub の `Verified` 判定を受けました。Mac の一時鍵と GitHub の Signing key を削除した後も、同じコミットの判定は `Verified` のままでした。[GitHub 検証記録](docs/manual-test.md#github-での確認)
+```sh
+brew install kiyohara/tap/git-secure-enclave-sign
+git-secure-enclave-sign --help
+```
+
+初版 v0.1.0 を使い、macOS 27.2.1 の実機で、画面ロック後にサンドボックス外で起動した `git commit -S` が無人で完了し、`git verify-commit` を通ることを確認しました。GitHub はこのコミットを `Verified` と判定し、検証用の鍵を削除した後も判定を維持しました。[v0.1.0 Release](https://github.com/kiyohara/git-secure-enclave-sign/releases/tag/v0.1.0) · [実機検証と配布物の照合結果](docs/manual-test.md#初回の正式公開)
 
 ## 利用の流れ
 
-当面、AI の CTK 鍵で署名する Git コマンドは、実行を承認したサンドボックス外で利用します。サンドボックスを維持したまま署名できるかと、そのために必要な設定はエージェントごとの調査対象です。[Issue #1](https://github.com/kiyohara/git-secure-enclave-sign/issues/1)
+当面、AI の CTK 鍵で署名する Git コマンドは、実行を承認したサンドボックス外で利用します。Codex の通常のサンドボックス内では鍵の検索に失敗しましたが、署名済みコミットの検証は成功しました。サンドボックス内での署名に必要な設定はエージェントごとに調査しています。[Issue #1](https://github.com/kiyohara/git-secure-enclave-sign/issues/1)
 
 利用者があらかじめ `sc_auth` で鍵種別 `p-384-ne` を指定し、非エクスポート型の AI 専用鍵を作成することが前提です。無人署名の実機検証では `-t none` を指定しました。この設定では署名のたびに本人の認証を求めないため、AI エージェント以外でも、そのユーザー環境で鍵にアクセスできるプロセスは本人の操作なしに署名できます。
 
@@ -36,4 +41,4 @@ swift run git-secure-enclave-sign --help
 
 実装の入口は [Sources](Sources/GitSecureEnclaveSign)、自動テストは [Tests](Tests/GitSecureEnclaveSignTests) です。開発手順は [AGENTS.md](AGENTS.md)、署名形式と最初の実装範囲は [設計メモ](docs/design.md)、CTK 鍵を使う手順は [実機検証](docs/manual-test.md) にまとめています。
 
-Apple Silicon 向けの Homebrew 配布を準備しています。配布候補を一時 tap から試す方法と、実機試験後の公開操作は[リリース手順](docs/release.md)を参照してください。
+配布候補を一時 tap から試し、実機試験を通ったアーカイブを公開して Formula を更新する手順は、[リリース手順](docs/release.md)にまとめています。
