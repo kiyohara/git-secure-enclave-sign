@@ -4,15 +4,17 @@ Sign Git commits with SSH keys backed by the Secure Enclave on macOS.
 
 離席中に AI エージェントが作るコミットを、Mac の Secure Enclave にある専用鍵で SSH 署名するためのコマンドです。人が手元で操作するときは 1Password による署名を使い、エージェントの起動環境だけで Git の署名プログラムを切り替える運用を想定しています。
 
-**開発状況**　検証用の P-384 ソフトウェア鍵を明示すると、CLI は Git 用の SSHSIG を生成できます。使い捨てリポジトリで、この CLI が署名したコミットが `git verify-commit` を通ることを確認しました。[再現手順と結果](docs/manual-test.md#ソフトウェア鍵での-git-相互運用)
+**開発状況**　CLI は指定された公開鍵と一致する CTK の P-384 鍵でコミットに SSH 署名します。macOS 27.2.1 で、実鍵コミットが標準の `git verify-commit` を通り、鍵の不一致・削除時には新規署名が失敗することを確認しました。[実鍵での結果](docs/manual-test.md#ctk-鍵によるコミット署名)
 
-macOS 27.2.1 では、画面ロック後に起動した probe が CTK 鍵で署名し、ロック中に検証まで完了しました。次の段階は、この実鍵の署名処理を CLI に接続し、同じコミットをローカルと GitHub の両方で検証することです。[画面ロック中の検証記録](docs/manual-test.md#検証専用鍵での結果)
+画面ロック中は単独の probe による署名・検証まで確認済みです。CLI による画面ロック中のコミット作成と GitHub の `Verified` 判定は未検証です。[画面ロック中の検証記録](docs/manual-test.md#検証専用鍵での結果)
 
-## 目指す動作
+## 利用の流れ
 
 1. エージェントが通常どおり `git commit -S` を実行すると、Git が `gpg.ssh.program` に指定されたこのコマンドを起動する。
-2. コマンドが公開鍵の指紋から、`sc_auth` で作成した非エクスポート型の ECDSA P-384 鍵（`p-384-ne`）を選び、macOS に署名を依頼する。秘密鍵ファイルの配備や常駐 SSH agent は不要になる。
+2. コマンドが指定された OpenSSH 公開鍵と照合して、`sc_auth` で作成した非エクスポート型の ECDSA P-384 鍵（`p-384-ne`）を選び、macOS に署名を依頼する。秘密鍵ファイルの配備や常駐 SSH agent は不要になる。
 3. Git が標準の SSH 署名をコミットに格納する。対応する公開鍵を GitHub の *Signing key* として登録すれば、GitHub 側でも検証できる形式を使う。
+
+CTK 鍵の公開部分は `git-secure-enclave-sign list-public-keys` で OpenSSH 形式の1行として取得できます。対象の行を公開鍵ファイルに保存し、AI が実行する Git の `user.signingKey` にそのパスを指定します。
 
 署名が示すのは、その Mac の専用鍵でコミットが署名されたことです。本人による内容の承認は PR レビューで記録します。
 

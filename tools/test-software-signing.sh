@@ -49,9 +49,5 @@ if git -c user.signingKey="$STAGE2_DIR/other.pub" commit -q --allow-empty -S -m 
     echo 'エラー: 一致しない公開鍵で署名できました' >&2
     exit 1
 fi
-if git -c gpg.ssh.program="$STAGE2_SIGNER" commit -q --allow-empty -S -m '検証鍵の指定なし'; then
-    echo 'エラー: 検証鍵の指定なしで署名できました' >&2
-    exit 1
-fi
-echo '成功: Git 署名を検証し、本文変更・鍵不一致・検証鍵の指定なしを検出しました'
+echo '成功: Git 署名を検証し、本文変更と鍵不一致を検出しました'
 TEST

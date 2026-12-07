@@ -64,7 +64,15 @@ sh tools/test-software-signing.sh
 
 同じ署名を保持して本文を変更すると、検証は失敗した。別の公開鍵を指定した場合と、検証用の秘密鍵を指定しなかった場合は、どちらも署名に失敗した。
 
-## CTK 鍵を CLI に接続した後の確認
+## CTK 鍵によるコミット署名
+
+2026-12-07、macOS 27.2.1、Git 2.50.0。サンドボックス外で一時鍵 `ai-git-sign-stage3-test`（`p-384-ne -t none`）を作成し、CLI の `list-public-keys` の対象行を公開鍵ファイルに保存した。使い捨てリポジトリの `gpg.format` に `ssh`、`gpg.ssh.program` にビルドした CLI、`user.signingKey` にその公開鍵ファイルを指定して `git commit --allow-empty -S` を実行した。
+
+- コミット `bcebb00c65cf1b412ca086cb4b811600533edcaf`。署名者 `stage3@example.invalid`、OpenSSH 指紋 `SHA256:rFgFiDB47iMMdvy2hafINKOY9k3a3DBmgLNtZox6dWc`。同じ公開鍵を allowed signers に指定し、`git verify-commit HEAD` と `git -c gpg.ssh.program=/usr/bin/ssh-keygen verify-commit HEAD` が共に成功した。
+- 鍵が存在する状態で別の P-384 公開鍵を指定すると一致は0件となり、コミット作成は失敗した。
+- 試験後、作成時のハッシュを照合して一時鍵を削除し、`sc_auth list-ctk-identities` が0件に戻ったことを確認した。元の公開鍵を指定した新規コミットも失敗し、HEAD は同じ SHA を保った。削除前の署名は引き続き公開鍵で検証できた。
+
+## GitHub での確認
 
 使い捨てリポジトリで実鍵によるコミットを作り、信頼した公開鍵を `gpg.ssh.allowedSignersFile` に指定して `git verify-commit HEAD` を実行する。GitHub 側では、同じ公開鍵を署名鍵に登録し、そのアカウントで確認済みの committer メールを使用する。検証用リポジトリで同じ SHA のコミットが `Verified` になったかを確認する。
 
@@ -72,5 +80,5 @@ sh tools/test-software-signing.sh
 | --- | --- |
 | 実鍵、アンロック中の probe | 成功（上記の検証専用鍵） |
 | 同じ実鍵、画面ロック中の probe | 成功（ロック後に起動・ロック中に終了） |
-| 本 CLI による実鍵コミットのローカル検証 | 署名機能の実装後に確認 |
-| 同一コミットに対する GitHub の判定 | 署名機能の実装後に確認 |
+| 本 CLI による実鍵コミットのローカル検証 | 成功（上記の一時鍵） |
+| 同一コミットに対する GitHub の判定 | 未検証。今回はローカル試験のみ |
