@@ -8,12 +8,13 @@
 
 ```mermaid
 flowchart TD
-    shared["共有の ~/.gitconfig（既存の署名設定）"] --> includeFile{"末尾の include 先はあるか"}
-    includeFile -->|"この Mac"| local["~/.gitconfig.local の値を重ねる"]
-    includeFile -->|"他の Mac で省略"| defaults["共有の値を使う"]
+    xdg["この Mac の既定の信頼リスト（必要な場合）"] --> shared["共有の ~/.gitconfig"]
+    shared --> match{"チームの includeIf に一致するか"}
+    match -->|"はい"| team["チームの信頼リストを使う"]
+    match -->|"いいえ"| ordinary["通常の信頼リストを使う"]
+    team --> local["末尾の ~/.gitconfig.local で署名プログラムと鍵を設定"]
+    ordinary --> local
     local --> repo["リポジトリ個別の設定を重ねる"]
-    defaults --> repo
-    repo --> git["Git が使う署名プログラムと鍵"]
 ```
 
 **普段使う信頼リストを特定する。** 以下は同じターミナルで順に実行します。README の試験用リポジトリには専用の信頼リストが指定されているため、端末の既定値は新しい空のリポジトリで調べます。
@@ -24,20 +25,40 @@ git init -q "$check"
 git -C "$check" config --show-origin --path --get gpg.ssh.allowedSignersFile
 ```
 
-- **パスが表示された場合**は、そのファイルを引き続き使います。次のように既存の値を取得し、端末別設定への `gpg.ssh.allowedSignersFile` の追加は省きます。
+**チーム用の設定がある場合**は、変更前に対象リポジトリの参照先と、検証できる既存コミットを控えます。次の例は `~/team/project` の HEAD が署名済みの場合です。実際のパスと検証対象に置き換えてください。
+
+```sh
+team_repo="$HOME/team/project"
+team_commit=$(git -C "$team_repo" rev-parse HEAD)
+git -C "$team_repo" config --show-origin --path --get gpg.ssh.allowedSignersFile
+git -C "$team_repo" verify-commit "$team_commit"
+```
+
+通常のリポジトリ（`$check`）での結果に応じて進めます。
+
+- **既にパスが設定されている場合**は、その参照先を引き継ぎます。次のコマンドで取得し、信頼リストの設定を追加する手順は省きます。
 
   ```sh
   signers=$(git -C "$check" config --path --get gpg.ssh.allowedSignersFile)
   ```
 
-- **未設定の場合**（出力なし・終了コード1）は次を実行します。既存ファイルがこの場所にあれば内容を引き継ぎます。
+- **未設定の場合**（出力なし・終了コード1）は、この Mac の既定値を Git が `~/.gitconfig` より先に読む設定ファイルに置きます。次のコマンドでファイルを開き、続く設定を**ファイルの先頭**に追加します。既存の内容は残します。[Git の設定ファイルの読み込み順](https://git-scm.com/docs/git-config#FILES)
 
   ```sh
   signers="$HOME/.config/git/allowed_signers"
-  git config --file ~/.gitconfig.local gpg.ssh.allowedSignersFile "$signers"
+  git_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/git"
+  mkdir -p "$git_config_dir"
+  vi "$git_config_dir/config"
   ```
 
-実際に使うリポジトリでも `git config --show-origin --path --get gpg.ssh.allowedSignersFile` を確認してください。リポジトリ個別設定や条件付き include があれば、そちらの実効値に従います。相対パスは対象リポジトリの作業ツリーを基準に扱い、チーム管理のファイルは管理者の手順で更新します。
+  ```gitconfig
+  [gpg "ssh"]
+      allowedSignersFile = ~/.config/git/allowed_signers
+  ```
+
+これで通常のリポジトリは既定のリストを使い、たとえば共有設定の `[includeIf "gitdir:~/team/"]` が指定するリストはチーム配下で優先されます。以前の手順で `~/.gitconfig.local` にこの既定値を書いた場合は、上の先頭の設定に移し、末尾から読む `~/.gitconfig.local` の該当項目だけを取り除いてください。
+
+実際に新鍵を使うリポジトリでも `git config --show-origin --path --get gpg.ssh.allowedSignersFile` を確認します。チーム用やリポジトリ個別のリストにも登録する場合は、そのリストの管理手順で追加します。相対パスは対象リポジトリの作業ツリーのルートを基準に扱います。
 
 **新鍵を追加する。** `git var GIT_COMMITTER_IDENT` でメールを確認し、下の例を置き換えます。`printf` が表示する1行をエディタで `$signers` に追記します。既存の鍵、principal、制約を含む行はそのまま残し、同じ登録があれば追記は不要です。
 
@@ -48,7 +69,7 @@ printf '%s %s\n' 'developer@example.com' "$(cat "$pub")"
 vi "$signers"
 ```
 
-**共有設定の末尾に一度だけ追加する。** 共有側には 1Password などの設定を残せます。これらの署名項目は後から読み込んだ値が優先されるので、端末別の include を末尾に置きます。後日共有設定を編集した際も、下の `--show-origin` で実効値を確認できます。
+**共有設定の末尾に一度だけ追加する。** 共有側には 1Password などの設定を残せます。署名プログラムと署名鍵には端末の値を優先するため、これらを設定する include を末尾に置きます。信頼リストの既定値はこの末尾の include 先には書きません。後日共有設定を編集した際も、下の `--show-origin` で実効値を確認できます。
 
 ```gitconfig
 [include]
@@ -69,11 +90,19 @@ git config --file ~/.gitconfig.local commit.gpgsign true
 ```sh
 git -C "$check" config --show-origin --get gpg.ssh.program
 git -C "$check" config --show-origin --get user.signingKey
+git -C "$check" config --show-origin --path --get gpg.ssh.allowedSignersFile
 git -C "$check" commit --allow-empty -m 'Verify default signing configuration'
 git -C "$check" verify-commit HEAD
 ```
 
-共有側の設定に戻すには、端末別ファイルに追加した署名項目を取り除きます。既存の他の設定や CTK 鍵を削除する必要はありません。
+チーム用の設定がある場合は、変更前と同じコマンドで参照先と署名を再確認します。チーム用リストのパスと読み込み元が変わらず、同じコミットの検証が成功すれば完了です。
+
+```sh
+git -C "$team_repo" config --show-origin --path --get gpg.ssh.allowedSignersFile
+git -C "$team_repo" verify-commit "$team_commit"
+```
+
+元の構成に戻すには、端末別ファイルに今回追加した署名項目を取り除きます。Git の設定ファイルの先頭に信頼リストの既定値を追加した場合は、その項目も取り除きます。信頼リストのファイル自体と CTK 鍵は保持できます。
 
 ## GitHub に登録する
 
