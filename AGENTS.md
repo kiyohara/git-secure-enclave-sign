@@ -19,4 +19,4 @@ SwiftPM のビルド成果物は各 worktree の `.build/` に生成する。初
 
 - `swift build` と `swift test` を作業中の worktree で実行する。通常のテストは、個人の Keychain、認証ダイアログ、GitHub への接続を必要としない形にする。
 - 署名処理は指定した公開鍵に対応するトークン鍵を使い、鍵を利用できない場合は理由を標準エラーに出して失敗させる。署名の要求から個人用の鍵にフォールバックしない。
-- ユーザー向けの動作と実装状況は README、設計判断と理由は docs/design.md、実機での確認条件と結果は docs/manual-test.md に記録する。画面ロック中の成功と GitHub の検証結果はそれぞれ個別に確認する。
+- 初回の導入・署名検証は README、端末設定・鍵の切り替えなどの運用は [docs/operations.md](docs/operations.md)、設計判断と理由は docs/design.md、実機での確認条件と結果は docs/manual-test.md に記録する。画面ロック中の成功と GitHub の検証結果はそれぞれ個別に確認する。
