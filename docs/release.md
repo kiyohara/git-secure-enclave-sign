@@ -6,11 +6,11 @@
 
 ## PR とローカルでの確認
 
-PR の `Release preparation` は macOS の arm64 runner で Swift テスト、候補の作成、一時 tap からの導入、公開 tap の使い捨て checkout に対する更新の dry-run を実行する。PR のバージョンには検証用の数値を使用する。同じ手順を Apple Silicon Mac のリポジトリのルートで試せる。
+PR の `Release preparation` は macOS の arm64 runner で Swift テスト、候補の作成、一時 tap からの導入、公開 tap の使い捨て checkout に対する更新の dry-run を実行する。PR のバージョンには検証用の数値を使用する。同じ手順を Apple Silicon Mac のリポジトリのルートで試せる。dry-run 専用の版には、公開 tap の版より大きい値を選ぶ。
 
 ```sh
 work="$(mktemp -d)"
-version=9999.0.1  # dry-run 専用。公開 tap より大きい版を使用
+version=9999.0.1
 python3 -B -m unittest discover -s tools/release/tests
 swift build
 swift test

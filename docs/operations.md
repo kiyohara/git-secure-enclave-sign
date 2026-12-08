@@ -16,16 +16,39 @@ flowchart TD
     repo --> git["Git が使う署名プログラムと鍵"]
 ```
 
-**公開鍵を信頼リストに加える。** 対象のリポジトリで `git var GIT_COMMITTER_IDENT` を確認し、下のメールを置き換えます。次のコマンドが表示する1行を `~/.config/git/allowed_signers` に追加します。同じ登録があれば追加は不要です。以前のコミットを検証するため、既存の信頼済み鍵の行は保ちます。このファイルには、自分が信頼することにした公開鍵だけを登録します。
+**普段使う信頼リストを特定する。** 以下は同じターミナルで順に実行します。README の試験用リポジトリには専用の信頼リストが指定されているため、端末の既定値は新しい空のリポジトリで調べます。
+
+```sh
+check=$(mktemp -d)
+git init -q "$check"
+git -C "$check" config --show-origin --path --get gpg.ssh.allowedSignersFile
+```
+
+- **パスが表示された場合**は、そのファイルを引き続き使います。次のように既存の値を取得し、端末別設定への `gpg.ssh.allowedSignersFile` の追加は省きます。
+
+  ```sh
+  signers=$(git -C "$check" config --path --get gpg.ssh.allowedSignersFile)
+  ```
+
+- **未設定の場合**（出力なし・終了コード1）は次を実行します。既存ファイルがこの場所にあれば内容を引き継ぎます。
+
+  ```sh
+  signers="$HOME/.config/git/allowed_signers"
+  git config --file ~/.gitconfig.local gpg.ssh.allowedSignersFile "$signers"
+  ```
+
+実際に使うリポジトリでも `git config --show-origin --path --get gpg.ssh.allowedSignersFile` を確認してください。リポジトリ個別設定や条件付き include があれば、そちらの実効値に従います。相対パスは対象リポジトリの作業ツリーを基準に扱い、チーム管理のファイルは管理者の手順で更新します。
+
+**新鍵を追加する。** `git var GIT_COMMITTER_IDENT` でメールを確認し、下の例を置き換えます。`printf` が表示する1行をエディタで `$signers` に追記します。既存の鍵、principal、制約を含む行はそのまま残し、同じ登録があれば追記は不要です。
 
 ```sh
 pub="$HOME/.config/git/signingkeys/git-signing-mac.pub"
 ssh-keygen -lf "$pub" -E sha256
 printf '%s %s\n' 'developer@example.com' "$(cat "$pub")"
-vi "$HOME/.config/git/allowed_signers"
+vi "$signers"
 ```
 
-**共有設定の末尾に一度だけ追加する。** 1Password などの既存の設定はそのまま使えます。
+**共有設定の末尾に一度だけ追加する。** 共有側には 1Password などの設定を残せます。これらの署名項目は後から読み込んだ値が優先されるので、端末別の include を末尾に置きます。後日共有設定を編集した際も、下の `--show-origin` で実効値を確認できます。
 
 ```gitconfig
 [include]
@@ -37,16 +60,13 @@ vi "$HOME/.config/git/allowed_signers"
 ```sh
 git config --file ~/.gitconfig.local gpg.format ssh
 git config --file ~/.gitconfig.local gpg.ssh.program "$(command -v git-secure-enclave-sign)"
-git config --file ~/.gitconfig.local user.signingKey "$pub"
-git config --file ~/.gitconfig.local gpg.ssh.allowedSignersFile "$HOME/.config/git/allowed_signers"
+git config --file ~/.gitconfig.local user.signingKey "$HOME/.config/git/signingkeys/git-signing-mac.pub"
 git config --file ~/.gitconfig.local commit.gpgsign true
 ```
 
-**適用結果を確認する。** README で作ったリポジトリには試験用の個別設定があります。端末別設定を試すときは、もう一つ空のリポジトリを用意します。ユーザー名とメールは普段の Git 設定を使います。
+**適用結果を確認する。** README で作ったリポジトリには試験用の個別設定があります。端末別設定を試すときは、上で作成した空のリポジトリを使います。ユーザー名とメールは普段の Git 設定を使います。
 
 ```sh
-check=$(mktemp -d)
-git init -q "$check"
 git -C "$check" config --show-origin --get gpg.ssh.program
 git -C "$check" config --show-origin --get user.signingKey
 git -C "$check" commit --allow-empty -m 'Verify default signing configuration'
@@ -78,7 +98,7 @@ flowchart TD
 
 **旧鍵の扱い。** 署名を終えたら、GitHub の Signing keys で対象の指紋を照合して旧鍵を削除できます。Mac 側の秘密鍵を削除する場合は `sc_auth list-ctk-identities -t sha1 -e hex` でラベルと生成時に控えた公開鍵ハッシュを突き合わせ、`sc_auth delete-ctk-identity -h <対象のハッシュ>` を使います。ここで指定する値は `ssh-keygen -lf` の SSH 指紋とは異なります。非エクスポート鍵の削除は取り消せません。正常に退役した鍵で過去の署名をローカル検証する場合は、旧公開鍵と必要な信頼リストの履歴を保存します。
 
-**端末紛失・不正利用の疑い。** 旧端末の操作を待たず、GitHub から旧 Signing key を削除し、旧鍵を信頼している検証者に指紋と失効の理由を通知します。ローカルでは `allowed_signers` の該当行を外すか、運用している `gpg.ssh.revocationFile` によって失効を反映します。影響を受けた期間のコミットは別途確認し、新端末で新鍵を生成・登録します。[Git の SSH 検証設定](https://git-scm.com/docs/git-config#Documentation/git-config.txt-gpgsshrevocationFile)
+**端末紛失・不正利用の疑い。** 旧端末の操作を待たず、GitHub から旧 Signing key を削除し、旧鍵を信頼している検証者に指紋と失効の理由を通知します。ローカルでは `allowed_signers` の該当行を外すか、運用している `gpg.ssh.revocationFile` によって失効を反映します。GitHub で鍵を削除しても、同じリポジトリネットワークに記録済みの Verified は維持されます。そのため、影響を受けた期間のコミットを個別に確認し、新端末で新鍵を生成・登録します。[Git の SSH 検証設定](https://git-scm.com/docs/git-config#Documentation/git-config.txt-gpgsshrevocationFile)
 
 ## 署名方式を選ぶ
 
@@ -110,6 +130,9 @@ v0.1.0 の試験では、起動状態を維持し、ログイン中に画面を�
 | 症状 | 確認すること |
 | --- | --- |
 | 以前のプログラムが起動する | 対象リポジトリで `git config --show-origin --get gpg.ssh.program` と `git config --show-origin --get user.signingKey` を確認する。端末別ファイルの読み込み順やリポジトリの上書きを調べる |
-| P-384 鍵が見つからない、指定した鍵と一致しない | 署名時と同じ環境で `sc_auth list-ctk-identities` と `git-secure-enclave-sign list-public-keys` を実行する。対象の公開鍵1行と設定先の `.pub` を照合する。CLI は一致が0件・複数件なら失敗する |
+| `P-384 のトークン鍵がありません` | 一覧取得で対象が0件。署名に使う環境で `sc_auth list-ctk-identities` を確認する |
+| `指定された公開鍵に一致する鍵は 0 件です（1件必要）`（または複数件） | `user.signingKey` の公開鍵本体を同じ環境の `list-public-keys` の出力と照合する。署名には一致が1件必要 |
+| `OpenSSH 形式の P-384 公開鍵を1件指定してください` | `.pub` の鍵種別と行数を調べる。端末で折り返された鍵や複数の公開鍵を貼り付けていないか確認する |
+| `トークン identity の検索: OSStatus -25291` | Codex の通常のサンドボックス内で観測した検索失敗。同じユーザーの承認済み実行環境での一覧と比較する。[実機試験の条件](manual-test.md#画面ロック後に起動した-git-コミット) |
 | `Good "git" signature` に続き `No principal matched` が出る | 検証側の `gpg.ssh.allowedSignersFile` の設定元、ファイルのメールと公開鍵を確認する。署名データが正しくても、その鍵を信頼する登録が必要 |
 | ローカルは成功し GitHub が Unverified | push した SHA、コミッターメール、GitHub の鍵種別と指紋を確認する。ローカルの信頼リストは GitHub に送られない |

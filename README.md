@@ -22,7 +22,7 @@ flowchart LR
 
 `sc_auth` で鍵を生成し、Git の `user.signingKey` にその**公開鍵**のファイルを指定します。Git が `gpg.ssh.program` としてこの CLI を呼ぶと、CLI は CryptoTokenKit（CTK）の証明書に含まれる P-384 公開鍵を照合し、完全一致が1件のときだけ macOS に署名を依頼します。第三者が SSH 署名から確認できるのは、対応する鍵でそのコミットが署名されたことまでです。鍵の保管場所や本人の内容承認を示す証明は含まれません。[署名の設計](docs/design.md)
 
-**鍵を作る前に**　v0.1.0 で実機検証した構成は `p-384-ne -t none` です。`-ne` は非エクスポート型、`-t none` は署名ごとの本人認証を求めない設定です。同じユーザー環境でこの鍵にアクセスできるプロセスは、本人が離席中でも署名できます。署名のたびに指紋などで承認したい場合は、[1Password との比較](docs/operations.md#署名方式を選ぶ)を参照してください。
+**鍵を作る前に**　v0.1.0 で実機検証した構成は `p-384-ne -t none` です。`-ne` は非エクスポート型、`-t none` は署名ごとの本人認証を求めない設定です。同じユーザー環境でこの鍵にアクセスできるプロセスは、本人が離席中でも署名できます。CLI は認証 UI を抑止します。`-t bio` による都度承認は v0.1.0 の実機検証対象外です。署名のたびに指紋などで承認したい場合は、[1Password との比較](docs/operations.md#署名方式を選ぶ)を参照してください。
 
 ## インストール
 
@@ -41,33 +41,54 @@ v0.1.0 は macOS 27.2.1 の実機で、ログイン・起動状態を保った M
 
 ### 1. 鍵を用意し、公開鍵の指紋を確認する
 
-ラベルは端末と用途が分かる名前にします。最初に一覧を確認し、既存の非エクスポート鍵を使う場合は生成を省いてください。次の生成コマンドは新規の鍵につき一度だけ実行します。
+ラベルには端末と用途が分かる名前を付けます。公開鍵一覧の行末は証明書の表示名で、同名の鍵もあり得ます。新規生成と既存鍵の再利用では、次のいずれかの方法で公開鍵を特定します。
 
 ```sh
 label=git-signing-mac
-sc_auth list-ctk-identities
+mkdir -p "$HOME/.config/git/signingkeys"
+pub="$HOME/.config/git/signingkeys/$label.pub"
+sc_auth list-ctk-identities -t sha1 -e hex
 ```
+
+**新しく作る場合。** 未使用のラベルを選び、生成直前の公開鍵一覧を保存します。最初の鍵で `P-384 のトークン鍵がありません` と表示された場合は空の一覧で進めます。鍵検索のエラーが出た場合は、原因を解消してから一覧を取り直してください。
+
+```sh
+keys=$(mktemp -d)
+git-secure-enclave-sign list-public-keys > "$keys/before"
+```
+
+次の生成は一度だけ実行します。試験中は他の鍵の作成・削除やトークンの抜き差しを避けてください。生成前後の `sc_auth` 一覧で増えた1件の鍵種別・保護設定を確認し、退役用の公開鍵ハッシュを控えます。
 
 ```sh
 sc_auth create-ctk-identity -l "$label" -k p-384-ne -t none
 sc_auth list-ctk-identities -t sha1 -e hex
+git-secure-enclave-sign list-public-keys > "$keys/after"
 ```
 
-生成後の一覧でラベル・鍵種別・保護設定を確認し、後で退役させるときのために `sc_auth` の公開鍵ハッシュを控えます。
-
-公開鍵は `~/.config/git/signingkeys/` に置きます。次の一覧から対象ラベルの **OpenSSH 公開鍵1行**（`ecdsa-sha2-nistp384` から行末まで）をコピーし、エディタで `$pub` に保存してください。複数の鍵がある場合は対象の行を選び、既存の公開鍵は上書きせず指紋を確認します。
+次の例は OpenSSH 公開鍵の本体（2列目）を比較し、以前の鍵がすべて残り、新しい鍵が1件だけ増えたときに保存します。保存先が既にあれば上書きしません。差分が一意でない場合は、鍵を再生成せず一覧の変化を確認してください。
 
 ```sh
-git-secure-enclave-sign list-public-keys
-mkdir -p "$HOME/.config/git/signingkeys"
-pub="$HOME/.config/git/signingkeys/$label.pub"
-vi "$pub"
-ssh-keygen -lf "$pub" -E sha256
+awk '
+    FILENAME == ARGV[1] { previous[$2] = 1; next }
+    $2 in previous { seen[$2] = 1; next }
+    { added++; candidate = $0 }
+    END {
+        for (key in previous) if (!(key in seen)) exit 1
+        if (added != 1) exit 1
+        print candidate
+    }
+' "$keys/before" "$keys/after" > "$keys/new.pub" &&
+    (set -C; cat "$keys/new.pub" > "$pub") &&
+    ssh-keygen -lf "$pub" -E sha256
 ```
+
+最後に表示された SSH 指紋を、この端末の鍵の記録として控えます。保存に失敗した場合は次の手順に進む前に、対象のファイルと指紋を確認してください。
+
+**既存の鍵を使う場合。** `p-384-ne -t none` で作成したときに保存した公開鍵ファイルのパスを `pub` に設定し、`ssh-keygen -lf "$pub" -E sha256` を実行します。公開鍵ファイルが手元にない場合は、`git-secure-enclave-sign list-public-keys` から候補の1行を一時ファイルに保存し、`ssh-keygen -lf` で得た指紋を**以前に独立して記録した SSH 指紋**と比較します。一致した1行だけを未使用の `$pub` に保存してください。対応を確認できない場合は、表示名から推測して信頼リストに登録しないでください。`sc_auth` が削除に使うハッシュと OpenSSH の指紋は用途も形式も異なります。
 
 ### 2. 試験用の Git 設定と信頼リストを用意する
 
-`name` と `email` は自分の値に変更します。GitHub でも確認する場合は、そのアカウントで確認済みのコミッターメールを使います。信頼リストの1行は「誰の署名として信頼するか」と「公開鍵」の組です。ここでは試験専用ファイルを作り、普段使う `~/.config/git/allowed_signers` への登録は試験後に行います。
+`name` と `email` は自分の値に変更します。GitHub でも確認する場合は、そのアカウントで確認済みのコミッターメールを使います。信頼リストの1行は「誰の署名として信頼するか」と「公開鍵」の組です。ここでは試験専用ファイルを作り、普段使う信頼リストへの登録は試験後に行います。
 
 ```sh
 name='Example Developer'
