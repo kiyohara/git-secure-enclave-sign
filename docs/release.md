@@ -1,5 +1,7 @@
 # Apple Silicon 向けリリース
 
+このページはリリース担当者向けの手順。公開版を使う Mac での更新は [README の日常運用](../README.md#mac-全体への適用と日常運用)を参照。
+
 本体が配布アーカイブと Formula の生成元を持つ。安定版の形式は `vX.Y.Z`。SwiftPM の Release ビルドに含まれる ad-hoc 署名を検査し、Developer ID 署名・公証は行わない。Formula の CPU は arm64、OS 下限は deployment target の macOS 14。実鍵で確認した環境は[検証記録](manual-test.md)に記載する。
 
 ## PR とローカルでの確認
@@ -8,13 +10,14 @@ PR の `Release preparation` は macOS の arm64 runner で Swift テスト、�
 
 ```sh
 work="$(mktemp -d)"
+version=9999.0.1  # dry-run 専用。公開 tap より大きい版を使用
 python3 -B -m unittest discover -s tools/release/tests
 swift build
 swift test
-bash tools/release/package.sh 0.1.0 "$work/dist"
-bash tools/release/verify-install.sh 0.1.0 "$work/dist"
+bash tools/release/package.sh "$version" "$work/dist"
+bash tools/release/verify-install.sh "$version" "$work/dist"
 git clone --depth 1 --branch main https://github.com/kiyohara/homebrew-tap.git "$work/tap"
-python3 tools/release/formula.py dry-run 0.1.0 "$work/dist" "$work/tap"
+python3 tools/release/formula.py dry-run "$version" "$work/dist" "$work/tap"
 ```
 
 `verify-install.sh` は CLI が未導入の Homebrew 環境で実行する。検証用 Formula の URL だけをローカルアーカイブに変更し、インストールしたバイナリと梱包物の一致を確認する。そのバイナリで一時ソフトウェア鍵を使ってコミットを作成し、CLI 経由と標準の `/usr/bin/ssh-keygen` の両方で検証する。終了時に一時インストールと tap を片付ける。dry-run はコピーした tap にローカルコミットを作るので、使い捨て checkout を渡す。
